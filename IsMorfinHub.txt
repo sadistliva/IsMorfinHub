@@ -1,4 +1,4 @@
--- Cıvıl Cıvıl Sade Modern GUI + Sağ Üst Durum Göstergesi + ESP + AIMLOCK
+-- Cıvıl Cıvıl Sade Modern GUI + Sağ Üst Durum Göstergesi + ESP + AIMLOCK + HAREKET + REHBER
 -- StarterPlayer > StarterPlayerScripts içine koy
 
 local Players = game:GetService("Players")
@@ -13,9 +13,16 @@ local AIM_KEY = Enum.UserInputType.MouseButton2
 local AIM_FOV = 200
 local ESP_ENABLED = true
 local AIM_ENABLED = true
+local NOCLIP_ENABLED = false
 local ESP_COLOR = Color3.fromRGB(255, 95, 145)
 local ESP_FILL_TRANSPARENCY = 0.65
 local ESP_OUTLINE_TRANSPARENCY = 0.2
+
+local DEFAULT_WALKSPEED = 16
+local DEFAULT_JUMPPOWER = 50
+local currentWalkSpeed = DEFAULT_WALKSPEED
+local currentJumpPower = DEFAULT_JUMPPOWER
+local savedCollisionStates = {}
 
 -- Sade & Cıvıl Cıvıl Renk Paleti
 local Theme = {
@@ -31,6 +38,7 @@ local Theme = {
 	SunnyYellow = Color3.fromRGB(255, 204, 77), -- Neşeli sarı
 	MintGreen = Color3.fromRGB(56, 217, 150),   -- Açık/aktif yeşil
 	SoftRed = Color3.fromRGB(255, 118, 118),
+	Lavender = Color3.fromRGB(168, 130, 255),  -- Hareket sekmesi rengi
 	OwnerRed = Color3.fromRGB(220, 38, 38)
 }
 
@@ -55,8 +63,8 @@ screenGui.Parent = LocalPlayer:WaitForChild("PlayerGui")
 -- Sağ Üst Durum Kutusu
 local hudFrame = Instance.new("Frame")
 hudFrame.Name = "TopRightHUD"
-hudFrame.Size = UDim2.new(0, 178, 0, 56)
-hudFrame.Position = UDim2.new(1, -194, 0, 16)
+hudFrame.Size = UDim2.new(0, 186, 0, 76)
+hudFrame.Position = UDim2.new(1, -202, 0, 16)
 hudFrame.BackgroundColor3 = Theme.Card
 hudFrame.BorderSizePixel = 0
 hudFrame.Parent = screenGui
@@ -82,12 +90,21 @@ espStatusLabel.Parent = hudFrame
 
 local aimStatusLabel = Instance.new("TextLabel")
 aimStatusLabel.Size = UDim2.new(1, -20, 0, 20)
-aimStatusLabel.Position = UDim2.new(0, 10, 0, 28)
+aimStatusLabel.Position = UDim2.new(0, 10, 0, 27)
 aimStatusLabel.BackgroundTransparency = 1
 aimStatusLabel.Font = Enum.Font.GothamBold
 aimStatusLabel.TextSize = 13
 aimStatusLabel.TextXAlignment = Enum.TextXAlignment.Right
 aimStatusLabel.Parent = hudFrame
+
+local noclipStatusLabel = Instance.new("TextLabel")
+noclipStatusLabel.Size = UDim2.new(1, -20, 0, 20)
+noclipStatusLabel.Position = UDim2.new(0, 10, 0, 48)
+noclipStatusLabel.BackgroundTransparency = 1
+noclipStatusLabel.Font = Enum.Font.GothamBold
+noclipStatusLabel.TextSize = 13
+noclipStatusLabel.TextXAlignment = Enum.TextXAlignment.Right
+noclipStatusLabel.Parent = hudFrame
 
 local function updateTopRightHUD()
 	if ESP_ENABLED then
@@ -105,6 +122,14 @@ local function updateTopRightHUD()
 		aimStatusLabel.Text = "Aimlock: Kapalı"
 		aimStatusLabel.TextColor3 = Theme.SoftRed
 	end
+
+	if NOCLIP_ENABLED then
+		noclipStatusLabel.Text = "Noclip: Açık"
+		noclipStatusLabel.TextColor3 = Theme.Lavender
+	else
+		noclipStatusLabel.Text = "Noclip: Kapalı"
+		noclipStatusLabel.TextColor3 = Theme.SoftRed
+	end
 end
 
 updateTopRightHUD()
@@ -112,8 +137,8 @@ updateTopRightHUD()
 -- Ana Frame
 local mainFrame = Instance.new("Frame")
 mainFrame.Name = "MainFrame"
-mainFrame.Size = UDim2.new(0, 520, 0, 365)
-mainFrame.Position = UDim2.new(0.5, -260, 0.5, -182)
+mainFrame.Size = UDim2.new(0, 530, 0, 385)
+mainFrame.Position = UDim2.new(0.5, -265, 0.5, -192)
 mainFrame.BackgroundColor3 = Theme.Background
 mainFrame.BorderSizePixel = 0
 mainFrame.Active = true
@@ -210,7 +235,7 @@ end)
 
 -- Sol Menü & İçerik Alanı
 local sidebar = Instance.new("Frame")
-sidebar.Size = UDim2.new(0, 152, 1, -52)
+sidebar.Size = UDim2.new(0, 156, 1, -52)
 sidebar.Position = UDim2.new(0, 0, 0, 52)
 sidebar.BackgroundColor3 = Theme.Sidebar
 sidebar.BorderSizePixel = 0
@@ -235,8 +260,8 @@ sideCoverRight.BorderSizePixel = 0
 sideCoverRight.Parent = sidebar
 
 local contentArea = Instance.new("Frame")
-contentArea.Size = UDim2.new(1, -152, 1, -52)
-contentArea.Position = UDim2.new(0, 152, 0, 52)
+contentArea.Size = UDim2.new(1, -156, 1, -52)
+contentArea.Position = UDim2.new(0, 156, 0, 52)
 contentArea.BackgroundTransparency = 1
 contentArea.Parent = mainFrame
 
@@ -291,7 +316,7 @@ local function createTabButton(name, icon, pillColor, pageHolder)
 	btn.BorderSizePixel = 0
 	btn.Text = "  " .. icon .. "  " .. name
 	btn.TextColor3 = Theme.Text
-	btn.TextSize = 14
+	btn.TextSize = 13
 	btn.Font = Enum.Font.GothamBold
 	btn.TextXAlignment = Enum.TextXAlignment.Left
 	btn.AutoButtonColor = false
@@ -490,6 +515,14 @@ local function createSunnySlider(name, page, minVal, maxVal, defaultVal, callbac
 		callback(val)
 	end
 
+	local function setValue(val)
+		local clamped = math.clamp(val, minVal, maxVal)
+		local relX = (clamped - minVal) / (maxVal - minVal)
+		fill.Size = UDim2.new(relX, 0, 1, 0)
+		label.Text = name .. " • " .. clamped
+		callback(clamped)
+	end
+
 	bar.InputBegan:Connect(function(input)
 		if input.UserInputType == Enum.UserInputType.MouseButton1 then
 			dragging = true
@@ -508,16 +541,20 @@ local function createSunnySlider(name, page, minVal, maxVal, defaultVal, callbac
 			dragging = false
 		end
 	end)
+
+	return setValue
 end
 
 -- ==================== SAYFALARI OLUŞTUR ====================
 local espPage, espHolder = createPage("ESP")
 local aimPage, aimHolder = createPage("Aimlock")
-local infoPage, infoHolder = createPage("Bilgi")
+local movePage, moveHolder = createPage("Hareket")
+local guidePage, guideHolder = createPage("Guide")
 
 createTabButton("ESP", "🌸", Theme.CoralPink, espHolder)
 createTabButton("Aimlock", "☀️", Theme.SunnyYellow, aimHolder)
-createTabButton("Bilgi", "💧", Theme.SkyCyan, infoHolder)
+createTabButton("Hareket", "🏃", Theme.Lavender, moveHolder)
+createTabButton("Guide", "📖", Theme.SkyCyan, guideHolder)
 
 -- ==================== ESP SAYFASI ====================
 local function setESPState(state)
@@ -641,33 +678,134 @@ createSunnySlider("Hedef Alanı (FOV)", aimPage, 50, 500, AIM_FOV, function(val)
 	AIM_FOV = val
 end)
 
--- ==================== BİLGİ SAYFASI ====================
-local infoCard = Instance.new("Frame")
-infoCard.Size = UDim2.new(1, -4, 0, 148)
-infoCard.BackgroundColor3 = Theme.Card
-infoCard.BorderSizePixel = 0
-infoCard.Parent = infoPage
+-- ==================== HAREKET SAYFASI (HIZ, ZIPLAMA, NOCLIP) ====================
+local function applyCharacterMovement()
+	local char = LocalPlayer.Character
+	if not char then return end
+	local hum = char:FindFirstChildOfClass("Humanoid")
+	if hum then
+		hum.WalkSpeed = currentWalkSpeed
+		if hum.UseJumpPower then
+			hum.JumpPower = currentJumpPower
+		else
+			hum.JumpHeight = currentJumpPower * 0.25
+		end
+	end
+end
 
-local infoCorner = Instance.new("UICorner")
-infoCorner.CornerRadius = UDim.new(0, 14)
-infoCorner.Parent = infoCard
+local function restoreCharacterCollisions(char)
+	if not char then return end
+	for part, canCollide in pairs(savedCollisionStates) do
+		if part and part.Parent and part:IsDescendantOf(char) and part:IsA("BasePart") then
+			part.CanCollide = canCollide
+		end
+		savedCollisionStates[part] = nil
+	end
+end
 
-local infoStroke = Instance.new("UIStroke")
-infoStroke.Color = Theme.Track
-infoStroke.Thickness = 1
-infoStroke.Parent = infoCard
+local function applyNoclipFrame()
+	local char = LocalPlayer.Character
+	if not char then return end
+	for _, part in ipairs(char:GetDescendants()) do
+		if part:IsA("BasePart") then
+			if savedCollisionStates[part] == nil then
+				savedCollisionStates[part] = part.CanCollide
+			end
+			part.CanCollide = false
+		end
+	end
+end
 
-local infoText = Instance.new("TextLabel")
-infoText.Size = UDim2.new(1, -28, 1, -20)
-infoText.Position = UDim2.new(0, 14, 0, 10)
-infoText.BackgroundTransparency = 1
-infoText.Text = "Kısayol Rehberi\n\n• Sağ Shift : Menüyü Aç / Kapat\n• K Tuşu     : ESP Aç / Kapat\n• F2 Tuşu    : Aimlock Aç / Kapat\n• Sağ Tık    : Hedefe Kilitlen"
-infoText.TextColor3 = Theme.Text
-infoText.TextSize = 14
-infoText.Font = Enum.Font.GothamMedium
-infoText.TextXAlignment = Enum.TextXAlignment.Left
-infoText.TextYAlignment = Enum.TextYAlignment.Top
-infoText.Parent = infoCard
+local function setNoclipState(state)
+	NOCLIP_ENABLED = state
+	updateTopRightHUD()
+	if not state then
+		restoreCharacterCollisions(LocalPlayer.Character)
+	else
+		applyNoclipFrame()
+	end
+end
+
+local syncNoclipToggle = createSunnyToggle("Noclip (Duvar Geçme)", "Engellerin içinden geçmeni sağlar", movePage, NOCLIP_ENABLED, function(state)
+	setNoclipState(state)
+end)
+
+local setSpeedSlider = createSunnySlider("Yürüme Hızı (WalkSpeed)", movePage, 16, 120, currentWalkSpeed, function(val)
+	currentWalkSpeed = val
+	applyCharacterMovement()
+end)
+
+local setJumpSlider = createSunnySlider("Zıplama Gücü (JumpPower)", movePage, 50, 220, currentJumpPower, function(val)
+	currentJumpPower = val
+	applyCharacterMovement()
+end)
+
+-- Varsayılan Hareket Butonu
+local resetMoveCard = Instance.new("Frame")
+resetMoveCard.Size = UDim2.new(1, -4, 0, 48)
+resetMoveCard.BackgroundColor3 = Theme.Card
+resetMoveCard.BorderSizePixel = 0
+resetMoveCard.Parent = movePage
+
+local resetCorner = Instance.new("UICorner")
+resetCorner.CornerRadius = UDim.new(0, 14)
+resetCorner.Parent = resetMoveCard
+
+local resetStroke = Instance.new("UIStroke")
+resetStroke.Color = Theme.Track
+resetStroke.Thickness = 1
+resetStroke.Parent = resetMoveCard
+
+local resetBtn = Instance.new("TextButton")
+resetBtn.Size = UDim2.new(1, 0, 1, 0)
+resetBtn.BackgroundTransparency = 1
+resetBtn.Text = "↻ Hız ve Zıplamayı Varsayılana Döndür (16 / 50)"
+resetBtn.TextColor3 = Theme.Text
+resetBtn.TextSize = 13
+resetBtn.Font = Enum.Font.GothamBold
+resetBtn.Parent = resetMoveCard
+
+resetBtn.MouseButton1Click:Connect(function()
+	setSpeedSlider(DEFAULT_WALKSPEED)
+	setJumpSlider(DEFAULT_JUMPPOWER)
+end)
+
+LocalPlayer.CharacterAdded:Connect(function(char)
+	table.clear(savedCollisionStates)
+	task.wait(0.15)
+	applyCharacterMovement()
+	if NOCLIP_ENABLED then
+		applyNoclipFrame()
+	end
+end)
+
+-- ==================== GUIDE SAYFASI ====================
+local guideCard = Instance.new("Frame")
+guideCard.Size = UDim2.new(1, -4, 0, 226)
+guideCard.BackgroundColor3 = Theme.Card
+guideCard.BorderSizePixel = 0
+guideCard.Parent = guidePage
+
+local guideCorner = Instance.new("UICorner")
+guideCorner.CornerRadius = UDim.new(0, 14)
+guideCorner.Parent = guideCard
+
+local guideStroke = Instance.new("UIStroke")
+guideStroke.Color = Theme.Track
+guideStroke.Thickness = 1
+guideStroke.Parent = guideCard
+
+local guideText = Instance.new("TextLabel")
+guideText.Size = UDim2.new(1, -28, 1, -20)
+guideText.Position = UDim2.new(0, 14, 0, 10)
+guideText.BackgroundTransparency = 1
+guideText.Text = "Kısayol ve Özellik Rehberi\n\n• Sağ Shift : Menüyü Aç / Kapat\n• K Tuşu     : ESP Aç / Kapat\n• F2 Tuşu    : Aimlock Aç / Kapat\n• G Tuşu     : Noclip Aç / Kapat\n• Sağ Tık    : FOV içindeki hedefe kilitlen\n\nİpuçları:\n• Noclip açıldığında engellerden geçersin.\n• Hız ve zıplama ayarları karakter doğunca korunur."
+guideText.TextColor3 = Theme.Text
+guideText.TextSize = 13
+guideText.Font = Enum.Font.GothamMedium
+guideText.TextXAlignment = Enum.TextXAlignment.Left
+guideText.TextYAlignment = Enum.TextYAlignment.Top
+guideText.Parent = guideCard
 
 -- ==================== KAPATMA BUTONU ====================
 closeBtn.MouseButton1Click:Connect(function()
@@ -774,6 +912,10 @@ UserInputService.InputEnded:Connect(function(input)
 end)
 
 RunService.RenderStepped:Connect(function()
+	if NOCLIP_ENABLED then
+		applyNoclipFrame()
+	end
+
 	if aiming and AIM_ENABLED then
 		local target = getClosestTarget()
 		if target then
@@ -794,7 +936,10 @@ UserInputService.InputBegan:Connect(function(input, gpe)
 	elseif input.KeyCode == Enum.KeyCode.F2 then
 		setAimState(not AIM_ENABLED)
 		syncAimToggle(AIM_ENABLED)
+	elseif input.KeyCode == Enum.KeyCode.G then
+		setNoclipState(not NOCLIP_ENABLED)
+		syncNoclipToggle(NOCLIP_ENABLED)
 	end
 end)
 
-print("[IsMorfin HACK] Cıvıl Cıvıl Arayüz Hazır! Sağ Shift: Menü")
+print("[IsMorfin HACK] Hareket & Guide Eklendi! Sağ Shift: Menü")
