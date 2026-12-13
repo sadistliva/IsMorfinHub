@@ -1,4 +1,4 @@
--- Cıvıl Cıvıl Sade Modern GUI + Sağ Üst Durum Göstergesi + ESP + AIMLOCK + HAREKET + REHBER
+-- Cıvıl Cıvıl Sade Modern GUI + Sağ Üst Durum Göstergesi + ESP + AIMLOCK + HAREKET + HIZ & ZIPLAMA + ANTI-CHEAT + GUIDE
 -- StarterPlayer > StarterPlayerScripts içine koy
 
 local Players = game:GetService("Players")
@@ -14,6 +14,7 @@ local AIM_FOV = 200
 local ESP_ENABLED = true
 local AIM_ENABLED = true
 local NOCLIP_ENABLED = false
+local ANTICHEAT_GUARD_ENABLED = true
 local ESP_COLOR = Color3.fromRGB(255, 95, 145)
 local ESP_FILL_TRANSPARENCY = 0.65
 local ESP_OUTLINE_TRANSPARENCY = 0.2
@@ -23,6 +24,7 @@ local DEFAULT_JUMPPOWER = 50
 local currentWalkSpeed = DEFAULT_WALKSPEED
 local currentJumpPower = DEFAULT_JUMPPOWER
 local savedCollisionStates = {}
+local activeHumanoidConn = nil
 
 -- Sade & Cıvıl Cıvıl Renk Paleti
 local Theme = {
@@ -39,6 +41,7 @@ local Theme = {
 	MintGreen = Color3.fromRGB(56, 217, 150),   -- Açık/aktif yeşil
 	SoftRed = Color3.fromRGB(255, 118, 118),
 	Lavender = Color3.fromRGB(168, 130, 255),  -- Hareket sekmesi rengi
+	TurboOrange = Color3.fromRGB(255, 146, 87), -- Hız & Zıplama sekmesi rengi
 	OwnerRed = Color3.fromRGB(220, 38, 38)
 }
 
@@ -63,8 +66,8 @@ screenGui.Parent = LocalPlayer:WaitForChild("PlayerGui")
 -- Sağ Üst Durum Kutusu
 local hudFrame = Instance.new("Frame")
 hudFrame.Name = "TopRightHUD"
-hudFrame.Size = UDim2.new(0, 186, 0, 76)
-hudFrame.Position = UDim2.new(1, -202, 0, 16)
+hudFrame.Size = UDim2.new(0, 192, 0, 96)
+hudFrame.Position = UDim2.new(1, -208, 0, 16)
 hudFrame.BackgroundColor3 = Theme.Card
 hudFrame.BorderSizePixel = 0
 hudFrame.Parent = screenGui
@@ -106,6 +109,15 @@ noclipStatusLabel.TextSize = 13
 noclipStatusLabel.TextXAlignment = Enum.TextXAlignment.Right
 noclipStatusLabel.Parent = hudFrame
 
+local guardStatusLabel = Instance.new("TextLabel")
+guardStatusLabel.Size = UDim2.new(1, -20, 0, 20)
+guardStatusLabel.Position = UDim2.new(0, 10, 0, 69)
+guardStatusLabel.BackgroundTransparency = 1
+guardStatusLabel.Font = Enum.Font.GothamBold
+guardStatusLabel.TextSize = 12
+guardStatusLabel.TextXAlignment = Enum.TextXAlignment.Right
+guardStatusLabel.Parent = hudFrame
+
 local function updateTopRightHUD()
 	if ESP_ENABLED then
 		espStatusLabel.Text = "ESP: Açık"
@@ -130,6 +142,14 @@ local function updateTopRightHUD()
 		noclipStatusLabel.Text = "Noclip: Kapalı"
 		noclipStatusLabel.TextColor3 = Theme.SoftRed
 	end
+
+	if ANTICHEAT_GUARD_ENABLED then
+		guardStatusLabel.Text = "Anti-Cheat: Aktif"
+		guardStatusLabel.TextColor3 = Theme.MintGreen
+	else
+		guardStatusLabel.Text = "Anti-Cheat: Kapalı"
+		guardStatusLabel.TextColor3 = Theme.SoftRed
+	end
 end
 
 updateTopRightHUD()
@@ -137,8 +157,8 @@ updateTopRightHUD()
 -- Ana Frame
 local mainFrame = Instance.new("Frame")
 mainFrame.Name = "MainFrame"
-mainFrame.Size = UDim2.new(0, 530, 0, 385)
-mainFrame.Position = UDim2.new(0.5, -265, 0.5, -192)
+mainFrame.Size = UDim2.new(0, 540, 0, 400)
+mainFrame.Position = UDim2.new(0.5, -270, 0.5, -200)
 mainFrame.BackgroundColor3 = Theme.Background
 mainFrame.BorderSizePixel = 0
 mainFrame.Active = true
@@ -235,7 +255,7 @@ end)
 
 -- Sol Menü & İçerik Alanı
 local sidebar = Instance.new("Frame")
-sidebar.Size = UDim2.new(0, 156, 1, -52)
+sidebar.Size = UDim2.new(0, 166, 1, -52)
 sidebar.Position = UDim2.new(0, 0, 0, 52)
 sidebar.BackgroundColor3 = Theme.Sidebar
 sidebar.BorderSizePixel = 0
@@ -260,8 +280,8 @@ sideCoverRight.BorderSizePixel = 0
 sideCoverRight.Parent = sidebar
 
 local contentArea = Instance.new("Frame")
-contentArea.Size = UDim2.new(1, -156, 1, -52)
-contentArea.Position = UDim2.new(0, 156, 0, 52)
+contentArea.Size = UDim2.new(1, -166, 1, -52)
+contentArea.Position = UDim2.new(0, 166, 0, 52)
 contentArea.BackgroundTransparency = 1
 contentArea.Parent = mainFrame
 
@@ -310,13 +330,13 @@ end
 
 local function createTabButton(name, icon, pillColor, pageHolder)
 	local btn = Instance.new("TextButton")
-	btn.Size = UDim2.new(1, -18, 0, 40)
-	btn.Position = UDim2.new(0, 9, 0, 12 + (#tabs * 48))
+	btn.Size = UDim2.new(1, -18, 0, 38)
+	btn.Position = UDim2.new(0, 9, 0, 10 + (#tabs * 45))
 	btn.BackgroundColor3 = Theme.Card
 	btn.BorderSizePixel = 0
 	btn.Text = "  " .. icon .. "  " .. name
 	btn.TextColor3 = Theme.Text
-	btn.TextSize = 13
+	btn.TextSize = 12.5
 	btn.Font = Enum.Font.GothamBold
 	btn.TextXAlignment = Enum.TextXAlignment.Left
 	btn.AutoButtonColor = false
@@ -549,11 +569,13 @@ end
 local espPage, espHolder = createPage("ESP")
 local aimPage, aimHolder = createPage("Aimlock")
 local movePage, moveHolder = createPage("Hareket")
+local speedJumpPage, speedJumpHolder = createPage("Hız & Zıplama")
 local guidePage, guideHolder = createPage("Guide")
 
 createTabButton("ESP", "🌸", Theme.CoralPink, espHolder)
 createTabButton("Aimlock", "☀️", Theme.SunnyYellow, aimHolder)
-createTabButton("Hareket", "🏃", Theme.Lavender, moveHolder)
+createTabButton("Hareket", "👻", Theme.Lavender, moveHolder)
+createTabButton("Hız & Zıplama", "⚡", Theme.TurboOrange, speedJumpHolder)
 createTabButton("Guide", "📖", Theme.SkyCyan, guideHolder)
 
 -- ==================== ESP SAYFASI ====================
@@ -678,21 +700,7 @@ createSunnySlider("Hedef Alanı (FOV)", aimPage, 50, 500, AIM_FOV, function(val)
 	AIM_FOV = val
 end)
 
--- ==================== HAREKET SAYFASI (HIZ, ZIPLAMA, NOCLIP) ====================
-local function applyCharacterMovement()
-	local char = LocalPlayer.Character
-	if not char then return end
-	local hum = char:FindFirstChildOfClass("Humanoid")
-	if hum then
-		hum.WalkSpeed = currentWalkSpeed
-		if hum.UseJumpPower then
-			hum.JumpPower = currentJumpPower
-		else
-			hum.JumpHeight = currentJumpPower * 0.25
-		end
-	end
-end
-
+-- ==================== HAREKET SAYFASI (SADECE NOCLIP) ====================
 local function restoreCharacterCollisions(char)
 	if not char then return end
 	for part, canCollide in pairs(savedCollisionStates) do
@@ -726,26 +734,109 @@ local function setNoclipState(state)
 	end
 end
 
-local syncNoclipToggle = createSunnyToggle("Noclip (Duvar Geçme)", "Engellerin içinden geçmeni sağlar", movePage, NOCLIP_ENABLED, function(state)
+local syncNoclipToggle = createSunnyToggle("Noclip (Duvar Geçme)", "Engellerin içinden geçmeni sağlar (G)", movePage, NOCLIP_ENABLED, function(state)
 	setNoclipState(state)
 end)
 
-local setSpeedSlider = createSunnySlider("Yürüme Hızı (WalkSpeed)", movePage, 16, 120, currentWalkSpeed, function(val)
+-- ==================== HIZ & ZIPLAMA + ANTI-CHEAT SAYFASI ====================
+local function enforceHumanoidValues(hum)
+	if not hum or hum.Health <= 0 then return end
+
+	local targetSpeed = currentWalkSpeed
+	local targetJump = currentJumpPower
+
+	-- Anti-Cheat aktifse ani sıçramaları yumuşatarak ve sıfırlamaları anında geri basarak korur
+	if ANTICHEAT_GUARD_ENABLED then
+		if hum.WalkSpeed ~= targetSpeed then
+			if math.abs(hum.WalkSpeed - targetSpeed) > 25 and hum.WalkSpeed == DEFAULT_WALKSPEED then
+				hum.WalkSpeed = math.min(targetSpeed, hum.WalkSpeed + 18)
+			else
+				hum.WalkSpeed = targetSpeed
+			end
+		end
+
+		if hum.UseJumpPower then
+			if hum.JumpPower ~= targetJump then
+				hum.JumpPower = targetJump
+			end
+		else
+			local targetHeight = targetJump * 0.25
+			if math.abs(hum.JumpHeight - targetHeight) > 0.05 then
+				hum.JumpHeight = targetHeight
+			end
+		end
+	else
+		hum.WalkSpeed = targetSpeed
+		if hum.UseJumpPower then
+			hum.JumpPower = targetJump
+		else
+			hum.JumpHeight = targetJump * 0.25
+		end
+	end
+end
+
+local function hookHumanoidAntiCheat(char)
+	if activeHumanoidConn then
+		activeHumanoidConn:Disconnect()
+		activeHumanoidConn = nil
+	end
+	if not char then return end
+
+	local hum = char:FindFirstChildOfClass("Humanoid") or char:WaitForChild("Humanoid", 5)
+	if not hum then return end
+
+	enforceHumanoidValues(hum)
+
+	activeHumanoidConn = hum.Changed:Connect(function(prop)
+		if not ANTICHEAT_GUARD_ENABLED then return end
+		if prop == "WalkSpeed" and hum.WalkSpeed ~= currentWalkSpeed then
+			hum.WalkSpeed = currentWalkSpeed
+		elseif prop == "JumpPower" and hum.UseJumpPower and hum.JumpPower ~= currentJumpPower then
+			hum.JumpPower = currentJumpPower
+		elseif prop == "JumpHeight" and not hum.UseJumpPower then
+			local targetH = currentJumpPower * 0.25
+			if math.abs(hum.JumpHeight - targetH) > 0.05 then
+				hum.JumpHeight = targetH
+			end
+		end
+	end)
+end
+
+local function applyCharacterMovement()
+	local char = LocalPlayer.Character
+	if not char then return end
+	local hum = char:FindFirstChildOfClass("Humanoid")
+	if hum then
+		hum.WalkSpeed = currentWalkSpeed
+		if hum.UseJumpPower then
+			hum.JumpPower = currentJumpPower
+		else
+			hum.JumpHeight = currentJumpPower * 0.25
+		end
+	end
+end
+
+local syncAntiCheatToggle = createSunnyToggle("Anti-Cheat Koruması", "Hız/zıplama sıfırlamalarını ve ani değişimleri engeller", speedJumpPage, ANTICHEAT_GUARD_ENABLED, function(state)
+	ANTICHEAT_GUARD_ENABLED = state
+	updateTopRightHUD()
+	applyCharacterMovement()
+end)
+
+local setSpeedSlider = createSunnySlider("Yürüme Hızı (WalkSpeed)", speedJumpPage, 16, 120, currentWalkSpeed, function(val)
 	currentWalkSpeed = val
 	applyCharacterMovement()
 end)
 
-local setJumpSlider = createSunnySlider("Zıplama Gücü (JumpPower)", movePage, 50, 220, currentJumpPower, function(val)
+local setJumpSlider = createSunnySlider("Zıplama Gücü (JumpPower)", speedJumpPage, 50, 220, currentJumpPower, function(val)
 	currentJumpPower = val
 	applyCharacterMovement()
 end)
 
--- Varsayılan Hareket Butonu
 local resetMoveCard = Instance.new("Frame")
 resetMoveCard.Size = UDim2.new(1, -4, 0, 48)
 resetMoveCard.BackgroundColor3 = Theme.Card
 resetMoveCard.BorderSizePixel = 0
-resetMoveCard.Parent = movePage
+resetMoveCard.Parent = speedJumpPage
 
 local resetCorner = Instance.new("UICorner")
 resetCorner.CornerRadius = UDim.new(0, 14)
@@ -773,15 +864,19 @@ end)
 LocalPlayer.CharacterAdded:Connect(function(char)
 	table.clear(savedCollisionStates)
 	task.wait(0.15)
-	applyCharacterMovement()
+	hookHumanoidAntiCheat(char)
 	if NOCLIP_ENABLED then
 		applyNoclipFrame()
 	end
 end)
 
+if LocalPlayer.Character then
+	hookHumanoidAntiCheat(LocalPlayer.Character)
+end
+
 -- ==================== GUIDE SAYFASI ====================
 local guideCard = Instance.new("Frame")
-guideCard.Size = UDim2.new(1, -4, 0, 226)
+guideCard.Size = UDim2.new(1, -4, 0, 248)
 guideCard.BackgroundColor3 = Theme.Card
 guideCard.BorderSizePixel = 0
 guideCard.Parent = guidePage
@@ -799,9 +894,9 @@ local guideText = Instance.new("TextLabel")
 guideText.Size = UDim2.new(1, -28, 1, -20)
 guideText.Position = UDim2.new(0, 14, 0, 10)
 guideText.BackgroundTransparency = 1
-guideText.Text = "Kısayol ve Özellik Rehberi\n\n• Sağ Shift : Menüyü Aç / Kapat\n• K Tuşu     : ESP Aç / Kapat\n• F2 Tuşu    : Aimlock Aç / Kapat\n• G Tuşu     : Noclip Aç / Kapat\n• Sağ Tık    : FOV içindeki hedefe kilitlen\n\nİpuçları:\n• Noclip açıldığında engellerden geçersin.\n• Hız ve zıplama ayarları karakter doğunca korunur."
+guideText.Text = "Kısayol ve Özellik Rehberi\n\n• Sağ Shift : Menüyü Aç / Kapat\n• K Tuşu     : ESP Aç / Kapat\n• F2 Tuşu    : Aimlock Aç / Kapat\n• G Tuşu     : Noclip Aç / Kapat\n• Sağ Tık    : FOV içindeki hedefe kilitlen\n\nSekmeler:\n• Hareket      : Sadece Noclip ayarı\n• Hız & Zıplama: WalkSpeed, JumpPower ve Anti-Cheat Koruması\n• Guide        : Tüm kısayollar ve kullanım notları"
 guideText.TextColor3 = Theme.Text
-guideText.TextSize = 13
+guideText.TextSize = 12.5
 guideText.Font = Enum.Font.GothamMedium
 guideText.TextXAlignment = Enum.TextXAlignment.Left
 guideText.TextYAlignment = Enum.TextYAlignment.Top
@@ -916,6 +1011,13 @@ RunService.RenderStepped:Connect(function()
 		applyNoclipFrame()
 	end
 
+	if LocalPlayer.Character then
+		local hum = LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+		if hum then
+			enforceHumanoidValues(hum)
+		end
+	end
+
 	if aiming and AIM_ENABLED then
 		local target = getClosestTarget()
 		if target then
@@ -942,4 +1044,4 @@ UserInputService.InputBegan:Connect(function(input, gpe)
 	end
 end)
 
-print("[IsMorfin HACK] Hareket & Guide Eklendi! Sağ Shift: Menü")
+print("[IsMorfin HACK] Hız & Zıplama Sekmesi ve Anti-Cheat Koruması Aktif!")
